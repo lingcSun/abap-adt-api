@@ -2,15 +2,6 @@
 // https://jestjs.io/docs/en/configuration.html
 
 module.exports = {
-    // A set of global variables that need to be available in all test environments
-    globals: {
-        "ts-jest": {
-            tsconfig: "tsconfig.json"
-        }
-    },
-    moduleNameMapper: {
-        "^axios$": "axios/dist/node/axios.cjs"
-    },
     // An array of file extensions your modules use
     moduleFileExtensions: ["ts", "tsx", "js"],
 
@@ -24,8 +15,12 @@ module.exports = {
     testMatch: ["**/__tests__/*.+(ts|tsx|js)", "**/*.test.ts"],
 
     // A map from regular expressions to paths to transformers
+    moduleNameMapper: {
+        "^(\\.{1,2}/.*)\\.js$": "$1"
+    },
+    extensionsToTreatAsEsm: [".ts"],
     transform: {
-        "\\.(ts|tsx)$": "ts-jest"
+        "\\.(ts|tsx)$": ["ts-jest", { tsconfig: "tsconfig.test.json", useESM: true }]
     },
     testTimeout: 10000,
     transformIgnorePatterns: ["/node_modules/"]

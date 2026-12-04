@@ -10,6 +10,11 @@ import {
 import {
   AbapClassStructure,
   abapDocumentation,
+  getKeywordDocuTopic,
+  KeywordDocuRoute,
+  KeywordDocuVersion,
+  resolveRoute,
+  searchKeywordDocu,
   AbapObjectStructure,
   activate,
   ActivationResult,
@@ -19,6 +24,7 @@ import {
   AdtCoreDiscoveryResult,
   adtDiscovery,
   AdtDiscoveryResult,
+  AdtSystemInformation,
   AdtLock,
   annotationDefinitions,
   bindingDetails,
@@ -46,6 +52,7 @@ import {
   DdicElement,
   DdicObjectReference,
   ddicRepositoryAccess,
+  DdicRepositoryAccessOptions,
   DebugAttach,
   DebugBreakpoint,
   DebugBreakpointError,
@@ -53,13 +60,17 @@ import {
   Debuggee,
   debuggerAttach,
   debuggerChildVariables,
+  debuggerChangeWatchpoint,
+  debuggerCreateWatchpoint,
   debuggerDeleteBreakpoints,
+  debuggerDeleteWatchpoint,
   debuggerDeleteListener,
   debuggerGoToStack,
   debuggerGoToStackOld,
   debuggerListen,
   debuggerListeners,
   debuggerSaveSettings,
+  debuggerStatements,
   DebuggerScope,
   debuggerSetBreakpoints,
   debuggerSetVariableValue,
@@ -69,10 +80,12 @@ import {
   DebuggingMode,
   DebugListenerError,
   DebugSettings,
+  DebugStatement,
   DebugStackInfo,
   DebugStep,
   DebugStepType,
   DebugVariable,
+  DebugWatchpoint,
   DefinitionLocation,
   deleteObject,
   Delta,
@@ -81,12 +94,14 @@ import {
   externalRepoInfo,
   Feed,
   feeds,
+  feedEntries,
   findDefinition,
   findObjectPath,
   fixEdits,
   FixProposal,
   fixProposals,
   FragmentLocation,
+  getSystemInformation,
   fragmentMappings,
   getObjectSource,
   getTransportConfiguration,
@@ -104,6 +119,18 @@ import {
   isCreatableTypeId,
   isPackageType,
   loadTypes,
+  Logpoint,
+  createLogpoint,
+  deleteLogpoint,
+  LogpointCreate,
+  LogpointDefinitionInput,
+  createLogPointDefinition,
+  getLogServers,
+  getLogKeys,
+  getLogPointLogs,
+  LogpointKey,
+  LogpointLogs,
+  logpoints,
   lock,
   MainInclude,
   mainPrograms,
@@ -202,6 +229,12 @@ import {
   atcWorklists,
   AtcWorkList,
   atcUsers,
+  objectRelationNetwork,
+  objectRelationComponents,
+  objectRelationReferences,
+  objectRelationSets,
+  ObjectRelationReference,
+  atcVariants,
   atcExemptProposal,
   isProposalMessage,
   atcContactUri,
@@ -362,7 +395,11 @@ export class ADTClient {
     options: ClientOptions = {}
   ) {
     if (
-      !(baseUrlOrClient && username && (password || !isString(baseUrlOrClient)))
+      !(
+        baseUrlOrClient &&
+        username &&
+        (password || options.session || !isString(baseUrlOrClient))
+      )
     )
       throw adtException(
         "Invalid ADTClient configuration: url, login and password are required"
@@ -413,11 +450,12 @@ export class ADTClient {
     if (this.pIsClone) return this
     if (!this.pClone) {
       const pw = this.fetcher || this.password
-      if (!pw) throw adtException("Not logged in")
+      if (!pw && !this.options.options.session)
+        throw adtException("Not logged in")
       this.pClone = new ADTClient(
         this.baseUrl,
         this.username,
-        pw,
+        pw || "",
         this.client,
         this.language,
         this.options.options
@@ -437,6 +475,11 @@ export class ADTClient {
 
   public get loggedin() {
     return this.h.loggedin
+  }
+
+  /** Cookie and CSRF state of this client, see ClientOptions.session */
+  public get session() {
+    return this.h.session
   }
 
   public get isStateful() {
@@ -781,6 +824,9 @@ export class ADTClient {
   public adtCompatibiliyGraph() {
     return adtCompatibilityGraph(this.h)
   }
+  public getSystemInformation(): Promise<AdtSystemInformation> {
+    return getSystemInformation(this.h)
+  }
 
   public syntaxCheckTypes() {
     return syntaxCheckTypes(this.h)
@@ -1042,6 +1088,46 @@ export class ADTClient {
   ) {
     return abapDocumentation(this.h, objectUri, body, line, column, language)
   }
+  public async resolveRoute(): Promise<KeywordDocuRoute | undefined> {
+    if (!this.discovery) this.discovery = await this.adtDiscovery()
+    return resolveRoute(this.h, this.discovery)
+  }
+  public async searchKeywordDocu(
+    route: KeywordDocuRoute,
+    query: string,
+    language: string,
+    version: KeywordDocuVersion,
+    clientNumber?: string
+  ): Promise<string> {
+    return searchKeywordDocu(
+      this.h,
+      route,
+      query,
+      language,
+      version,
+      clientNumber
+    )
+  }
+
+  public async getKeywordDocuTopic(
+    route: KeywordDocuRoute,
+    topicId: string,
+    language: string,
+    version: KeywordDocuVersion,
+    searchKeyword?: string,
+    clientNumber?: string
+  ): Promise<string> {
+    return getKeywordDocuTopic(
+      this.h,
+      route,
+      topicId,
+      language,
+      version,
+      searchKeyword,
+      clientNumber
+    )
+  }
+
   public packageSearchHelp(type: PackageValueHelpType, name = "*") {
     return packageSearchHelp(this.h, type, name)
   }
@@ -1139,8 +1225,11 @@ export class ADTClient {
     )
   }
 
-  public ddicRepositoryAccess(path: string | string[]) {
-    return ddicRepositoryAccess(this.h, path)
+  public ddicRepositoryAccess(
+    path: string | string[],
+    options?: DdicRepositoryAccessOptions
+  ) {
+    return ddicRepositoryAccess(this.h, path, options)
   }
 
   public publishServiceBinding(name: string, version: string) {
@@ -1172,6 +1261,14 @@ export class ADTClient {
 
   public feeds() {
     return feeds(this.h)
+  }
+
+  /**
+   * Reads the entries of any ADT feed, like the ones listed by feeds()
+   * @param query optional filter, sent as $query
+   */
+  public feedEntries(feedUrl: string, query?: string) {
+    return feedEntries(this.h, feedUrl, query)
   }
 
   public dumps(query?: string) {
@@ -1379,6 +1476,26 @@ export class ADTClient {
     )
   }
 
+  public debuggerCreateWatchpoint(
+    variableName: string,
+    condition: string,
+    active = true
+  ): Promise<DebugWatchpoint[]> {
+    return debuggerCreateWatchpoint(this.h, variableName, condition, active)
+  }
+
+  public debuggerDeleteWatchpoint(id: string): Promise<void> {
+    return debuggerDeleteWatchpoint(this.h, id)
+  }
+
+  public debuggerChangeWatchpoint(
+    id: string,
+    condition?: string,
+    active?: boolean
+  ): Promise<DebugWatchpoint[]> {
+    return debuggerChangeWatchpoint(this.h, id, condition, active)
+  }
+
   public debuggerAttach(
     debuggingMode: "user",
     debuggeeId: string,
@@ -1408,6 +1525,41 @@ export class ADTClient {
 
   public debuggerSaveSettings(settings: Partial<DebugSettings>) {
     return debuggerSaveSettings(this.h, settings)
+  }
+
+  public debuggerStatements(): Promise<DebugStatement[]> {
+    return debuggerStatements(this.h)
+  }
+
+  public logpoints(user: string): Promise<Logpoint[]> {
+    return logpoints(this.h, user)
+  }
+
+  public getLogServers(): Promise<string[]> {
+    return getLogServers(this.h)
+  }
+
+  public getLogKeys(location: string, maxCount = 500): Promise<LogpointKey[]> {
+    return getLogKeys(this.h, location, maxCount)
+  }
+
+  public getLogPointLogs(
+    location: string,
+    key: LogpointKey
+  ): Promise<LogpointLogs> {
+    return getLogPointLogs(this.h, location, key)
+  }
+
+  public createLogpoint(logpoint: LogpointCreate) {
+    return createLogpoint(this.h, logpoint)
+  }
+
+  public createLogPointDefinition(definition: LogpointDefinitionInput) {
+    return createLogPointDefinition(definition)
+  }
+
+  public deleteLogpoint(location: string) {
+    return deleteLogpoint(this.h, location)
   }
 
   public async debuggerStackTrace(semanticURIs = true) {
@@ -1524,6 +1676,48 @@ export class ADTClient {
   }
   public atcUsers() {
     return atcUsers(this.h)
+  }
+
+  /**
+   * Lists the ATC check variants of the system
+   * @param query name pattern, supports * wildcards
+   * @param maxItems maximum number of variants returned by the server
+   */
+  public atcVariants(query?: string, maxItems?: number) {
+    return atcVariants(this.h, query, maxItems)
+  }
+
+  /** Objects related to the given one, see ObjectRelationContexts for the context ids */
+  public objectRelationNetwork(
+    object: ObjectRelationReference,
+    context?: string,
+    desiredContexts?: string[]
+  ) {
+    return objectRelationNetwork(this.h, object, context, desiredContexts)
+  }
+
+  public objectRelationComponents(
+    object: ObjectRelationReference,
+    context?: string
+  ) {
+    return objectRelationComponents(this.h, object, context)
+  }
+
+  /** Source locations where one object refers to the other */
+  public objectRelationReferences(
+    from: ObjectRelationReference,
+    to: ObjectRelationReference,
+    context?: string
+  ) {
+    return objectRelationReferences(this.h, from, to, context)
+  }
+
+  /** Relations between two objects, compared as object sets */
+  public objectRelationSets(
+    left: ObjectRelationReference,
+    right: ObjectRelationReference
+  ) {
+    return objectRelationSets(this.h, left, right)
   }
 
   public atcExemptProposal(markerId: string) {

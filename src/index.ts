@@ -1,12 +1,42 @@
 export {
   session_types,
+  AdtHTTP,
   ClientOptions,
   HttpResponse,
-  HttpClient
+  HttpClient,
+  HttpClientCapabilities
 } from "./AdtHTTP"
+export {
+  AdtClientExtensions,
+  AdtExtension,
+  AdtNext,
+  AdtRequest,
+  AdtRequestContext,
+  AdtRequestPatch,
+  AdtResponse,
+  withRequest
+} from "./AdtExtensions"
+export {
+  AdtCookieImport,
+  AdtSession,
+  AdtSessionFailureReason,
+  AdtSessionProvider
+} from "./AdtSession"
+export {
+  CookieSessionAcquisitionContext,
+  CookieSessionClient,
+  CookieSessionOptions,
+  createCookieSessionOptions
+} from "./AdtCookieSession"
 export * from "./AdtClient"
 export * from "./AdtException"
 export { LogCallback, LogData } from "./requestLogger"
+export * as AdtEffect from "./AdtEffect"
+export {
+  EffectHttpClient,
+  makeNodeHttpClient,
+  nodeHttpClientLayer
+} from "./EffectHttpClient"
 export {
   AbapClassStructure,
   AbapObjectStructure,
@@ -16,6 +46,7 @@ export {
   AdtCoreDiscoveryResult,
   AdtDiscoveryResult,
   AdtGraphNode,
+  AdtSystemInformation,
   AdtLock,
   AtcCustomizing,
   AtcProposal,
@@ -45,6 +76,15 @@ export {
   DebugAction,
   DebugBreakpoint,
   DebugBreakpointError,
+  DebugExceptionBreakpoint,
+  DebugLineBreakpoint,
+  DebugMessageBreakpoint,
+  DebugStatementBreakpoint,
+  isDebugBreakpoint,
+  isDebugExceptionBreakpoint,
+  isDebugLineBreakpoint,
+  isDebugMessageBreakpoint,
+  isDebugStatementBreakpoint,
   DebugChildVariablesInfo,
   DebugChildVariablesHierarchy,
   Debuggee,
@@ -57,6 +97,7 @@ export {
   DebugMetaTypeSimple,
   DebugReachedBreakpoint,
   DebugSettings,
+  DebugStatement,
   DebugStack,
   DebugStackAbap,
   DebugStackInfo,
@@ -68,6 +109,7 @@ export {
   DebugStep,
   DebugStepType,
   DebugVariable,
+  DebugWatchpoint,
   DefinitionLocation,
   Delta,
   Dump,
@@ -104,6 +146,24 @@ export {
   InactiveObjectElement,
   InactiveObjectRecord,
   Link,
+  Logpoint,
+  LogpointCreate,
+  LogpointCreateActivation,
+  LogpointCreateDefinition,
+  LogpointDefinitionCommon,
+  LogpointDefinitionInput,
+  LogpointKey,
+  LogpointLogField,
+  LogpointLogs,
+  LogpointLogValue,
+  LogpointActivation,
+  LogpointActivationServer,
+  LogpointActivationUser,
+  LogpointCoreReference,
+  LogpointDefinition,
+  LogpointLink,
+  LogpointLocation,
+  LogpointSummary,
   Location,
   MainInclude,
   NewBindingOptions,
@@ -193,6 +253,8 @@ export {
   isDebugListenerError,
   isDebuggee,
   isDebuggerBreakpoint,
+  KeywordDocuRoute,
+  KeywordDocuVersion,
   objectPath,
   parentTypeId,
   parseServiceBinding,

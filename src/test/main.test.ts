@@ -1,5 +1,6 @@
 // these tests call a real system.
 // will only work if there's one connected and the environment variables are set
+import { jest } from "@jest/globals"
 import exp from "constants"
 import {
   ADTClient,
@@ -13,9 +14,10 @@ import {
   objectPath,
   UnitTestAlertKind
 } from "../"
-import { HttpClientException, session_types } from "../AdtHTTP"
+import { AdtHTTP, HttpClientException, session_types } from "../AdtHTTP"
 import {
   classIncludes,
+  getSystemInformation,
   isBindingOptions,
   NewBindingOptions,
   NewObjectOptions,
@@ -130,6 +132,42 @@ test(
   })
 )
 
+test(
+  "get system information",
+  runTest(async (c: ADTClient) => {
+    const info = await c.getSystemInformation()
+    expect(info).toBeDefined()
+    expect(info.systemID).toBeDefined()
+    expect(info.userName).toBeDefined()
+    expect(info.client).toBeDefined()
+  })
+)
+
+test(
+  "logpoints",
+  runTest(async (c: ADTClient) => {
+    const result = await c.logpoints(process.env.ADT_USER!)
+    expect(Array.isArray(result)).toBe(true)
+    if (result.length) {
+      expect(result[0].location.includePosition.uri).toEqual(expect.any(String))
+      expect(result[0].summary.executions).toEqual(expect.any(Number))
+      expect(result[0].links.length).toBeGreaterThan(0)
+    }
+  })
+)
+
+test(
+  "debug statements",
+  runTest(async (c: ADTClient) => {
+    const result = await c.debuggerStatements()
+    expect(Array.isArray(result)).toBe(true)
+    if (result.length) {
+      expect(result[0].description).toEqual(expect.any(String))
+      expect(result[0].name).toEqual(expect.any(String))
+      expect(result[0].group).toEqual(expect.any(String))
+    }
+  })
+)
 test(
   "getNodeContents",
   runTest(async (c: ADTClient) => {

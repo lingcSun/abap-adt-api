@@ -18,6 +18,12 @@ npm install @lingc-sun/abap-adt-api
 
 If you don't need the fork patches, the unscoped upstream package `abap-adt-api` is the original.
 
+## Requirements
+
+- Node.js 20.19.5+ or 22.15+. The package is CommonJS and loads Effect, which is ESM only, with `require`. Code bundled with Rolldown or esbuild has no such limit (esbuild's ESM output needs the usual `createRequire` banner)
+- TypeScript: `moduleResolution` `bundler`, `node16` or `nodenext`. With `node10` (`"node"`) the Effect types can't be resolved, and with `skipLibCheck` the types that use them silently become `any`
+- ESM: import the package as usual; deep imports need the extension, i.e. `abap-adt-api/build/utilities.js`
+
 ## Sample usage
 
 ```typescript
@@ -34,16 +40,37 @@ const nodes = await client.nodeContents("DEVC/K", "$TMP")
 
 ## Fork changes
 
-Behavioral patches on top of upstream, kept small and focused so they can be upstreamed:
+Behavioral patches on top of upstream, kept small and focused so they can be upstreamed. The session/ICM/dumps/test-crash patches were merged upstream via [PR #61](https://github.com/marcellourbani/abap-adt-api/pull/61); since `10.0.0` the fork tracks upstream's own session implementation and carries no behavioral patches.
 
-- Session-expiry `POST`s automatically re-login instead of failing; `login()` returns the login response.
-- ICM error pages (HTML error bodies) are no longer misclassified as session expiry.
-- `dumps` feed: query parameters fixed, XML entity expansion budgeted, defensive entry parsing.
-- cloudFoundry suite no longer hard-crashes when `ADT_CP` is unset.
+## Effect
+
+The library is built on [Effect](https://effect.website) (v4): responses are validated with Effect Schema and requests go through the Effect HTTP client. `ADTClient` keeps its promise API, `AdtEffect` exposes the same operations as effects with tagged errors (`AdtServerError`, `AdtCsrfError`, `AdtHttpError`, `AdtSessionError`, the original exception is the `cause`):
+
+```typescript
+import { Effect } from "effect"
+import { AdtEffect } from "abap-adt-api"
+
+const program = Effect.gen(function* () {
+  const adt = yield* AdtEffect.AdtClientService
+  return yield* adt.nodeContents("DEVC/K", "$TMP")
+}).pipe(Effect.catchTag("AdtHttpError", e => Effect.die(e.cause)))
+
+const AdtLive = AdtEffect.layerNode({
+  url: "http://vhcalnplci.bti.local:8000",
+  username: "developer",
+  password: "mypassword"
+}) // logs out when the layer is released
+
+const nodes = await Effect.runPromise(Effect.provide(program, AdtLive))
+```
+
+- `AdtEffect.layer(config)` takes the Effect `HttpClient` from the context, i.e. `FetchHttpClient.layer` in a browser; `layerNode(config)` uses node:http(s) and honours `options.httpsAgent`
+- `AdtEffect.fromClient(client)` / `AdtEffect.effectify(client)` wrap an existing `ADTClient`
+- `ClientOptions.effectHttpClient` runs the promise API on any Effect `HttpClient`
 
 ## Testing
 
-`npm test` runs Jest. Unit/mock tests use sample data in `testdata/src/` and don't need a SAP system.
+`npm test` runs Jest (with `--experimental-vm-modules`, Effect is ESM only). Unit/mock tests use sample data in `testdata/src/` and don't need a SAP system.
 
 Integration tests require a live SAP system. Jest loads `setenv.js` (gitignored) at startup and aborts with a Validation Error when the file is missing, so copy `setenv_sample.js` → `setenv.js` and fill in credentials:
 

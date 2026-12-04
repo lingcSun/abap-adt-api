@@ -6,14 +6,14 @@ TypeScript client library for SAP's ABAP Developer Tools (ADT) REST API. Fork of
 
 ```bash
 npm run build   # tsc → build/（gitignored，勿手改产物）
-npm test        # jest；未配置 ADT_URL 时集成测试自动跳过
+npm test        # jest（--experimental-vm-modules，effect 仅 ESM）；未配置 ADT_URL 时集成测试自动跳过
 ```
 
 无 linter 配置——TypeScript strict 模式即代码质量门禁。
 
 ## Layout
 
-`src/`：`api/` 每域一个模块（activate、debugger、atc…）；`AdtClient.ts` 约 120 个委托方法的薄客户端；`AdtHTTP.ts` 传输（CSRF/OAuth/session）；`AdtException.ts` 异常与类型守卫；`utilities.ts` XML 辅助；`test/`。**新增端点**：`src/api/<域>.ts` 写函数（首参 `AdtHTTP`）→ `AdtClient.ts` 加委托 → `index.ts` 导出类型。
+`src/`：`api/` 每域一个模块（activate、debugger、atc…）；`AdtClient.ts` 约 120 个委托方法的薄客户端；`AdtHTTP.ts` 传输（CSRF/OAuth/session，会话基建在 `AdtSession.ts`）；`EffectHttpClient.ts` 默认 HttpClient（effect HTTP）；`AdtEffect.ts` Effect 原生面（service/layers/tagged errors）；`AdtException.ts` 异常与类型守卫；`utilities.ts` XML 辅助；`test/`。**新增端点**：`src/api/<域>.ts` 写函数（首参 `AdtHTTP`）→ `AdtClient.ts` 加委托 → `index.ts` 导出类型。
 
 ## Fork Invariants
 
@@ -25,7 +25,7 @@ npm test        # jest；未配置 ADT_URL 时集成测试自动跳过
 
 - API 函数签名统一 `async function doThing(h: AdtHTTP, …): Promise<Result>`；`AdtClient` 方法仅委托。
 - XML：fast-xml-parser 保留命名空间前缀（`adtcore:uri`），属性带 `@_` 前缀；重复元素用 `xmlArray()`，安全路径导航用 `xmlNode()`。
-- 外部响应校验用 io-ts codec；错误判别用 `isAdtError()` / `isHttpError()` / `isLoginError()`，抛 `AdtErrorException`。
+- 外部响应校验用 Effect Schema（`Schema.Struct`、`xmlArrayType`/`orUndefined`/`mixed` 助手）经 `validateParseResult()`；不再引入 fp-ts、io-ts、axios。错误判别用 `isAdtError()` / `isHttpError()` / `isLoginError()`，抛 `AdtErrorException`。
 - 类型 PascalCase 无 `I` 前缀；不用 enum，用 const 对象或 union。
 - 测试细则（setenv.js 模板、runTest 助手、testdata 样本、破坏性测试开关）见 [README Testing](README.md#testing)。
 - **npm 版本**：API 语义 semver——新端点/新类型 → minor，修复 → patch，破坏性 → major；fork 发布号跟随上游 tag 递增第三位。release commit（`chore(release): x.y.z`）集中版本号与 CHANGELOG，build+test 全绿后 publish 到 npmjs（[checklist](.agents/notes/implemented/process/2026-09-19-npm-release-versioning.md)）。

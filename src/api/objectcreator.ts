@@ -29,6 +29,7 @@ export type NonGroupTypeIds =
   | "AUTH"
   | "DTEL/DE"
   | "DOMA/DD"
+  | "TTYP/DA"
   | "SUSO/B"
   | "MSAG/N"
 
@@ -69,10 +70,10 @@ export interface PackageSpecificData {
   packagetype: PackageTypes
 }
 export interface PackageValidateOptions
-  extends PackageSpecificData,
-    BaseValidateOptions {
+  extends PackageSpecificData, BaseValidateOptions {
   objtype: PackageTypeId
   packagename: string
+  checkmode?: "basic"
 }
 
 export interface BindingValidationOptions extends BaseValidateOptions {
@@ -95,8 +96,7 @@ export interface NewObjectOptions {
   masterSystem?: string
 }
 export interface NewPackageOptions
-  extends NewObjectOptions,
-    PackageSpecificData {
+  extends NewObjectOptions, PackageSpecificData {
   objtype: PackageTypeId
 }
 
@@ -538,6 +538,15 @@ const ctypes: CreatableType[] = [
     nameSpace: 'xmlns:domain="http://www.sap.com/dictionary/domain"',
     label: "Domain",
     typeId: "DOMA/DD",
+    maxLen: 30
+  },
+  {
+    creationPath: "ddic/tabletypes",
+    validationPath: "ddic/tabletypes/validation",
+    rootName: "ttyp:tableType",
+    nameSpace: 'xmlns:ttyp="http://www.sap.com/dictionary/tabletype"',
+    label: "Table Type",
+    typeId: "TTYP/DA",
     maxLen: 30
   },
   {

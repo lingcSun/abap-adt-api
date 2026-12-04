@@ -14,12 +14,13 @@ import {
   isString,
   xmlArray
 } from "./utilities"
-import { isLeft } from "fp-ts/lib/These"
-import * as t from "io-ts"
-import reporter from "io-ts-reporters"
+import { Result, Schema } from "effect"
+import type { DeepMutable } from "effect/Types"
+import type { AdtSessionFailureReason } from "./AdtSession"
 const ADTEXTYPEID = Symbol.for("ADT EXCEPTION")
 const CSRFEXTYPEID = Symbol.for("BAD CSRF")
 const HTTPEXTYPEID = Symbol.for("HTTP EXCEPTION")
+const SESSIONEXTYPEID = Symbol.for("ADT SESSION FAILURE")
 
 export enum SAPRC {
   Success = "S",
@@ -113,6 +114,11 @@ class AdtCsrfException extends Error {
   get typeID(): symbol {
     return CSRFEXTYPEID
   }
+  get response(): HttpClientResponse | undefined {
+    const p: any = this.parent
+    if (isHttpClientException(p)) return p.response
+    return undefined
+  }
   constructor(
     public readonly message: string,
     public readonly parent?: Error
@@ -139,6 +145,11 @@ class AdtHttpException extends Error {
   get message() {
     return this.parent.message
   }
+  get response(): HttpClientResponse | undefined {
+    const p: any = this.parent
+    if (isHttpClientException(p)) return p.response
+    return undefined
+  }
   get name() {
     return this.parent.name
   }
@@ -151,6 +162,30 @@ export type AdtException =
   | AdtErrorException
   | AdtCsrfException
   | AdtHttpException
+  | AdtSessionFailure
+
+// tslint:disable-next-line:max-classes-per-file
+/** The session could not be (re)established or the request could not safely be replayed */
+export class AdtSessionFailure extends Error {
+  get typeID(): symbol {
+    return SESSIONEXTYPEID
+  }
+  get status(): number {
+    if (isAdtError(this.parent)) return this.parent.err
+    return isHttpError(this.parent) ? this.parent.status : 0
+  }
+  get response(): HttpClientResponse | undefined {
+    return isAdtError(this.parent) ? this.parent.response : undefined
+  }
+  constructor(
+    public readonly reason: AdtSessionFailureReason,
+    /** false if the failure happened before anything was sent */
+    public readonly requestSent: boolean,
+    public readonly parent?: AdtException
+  ) {
+    super(`Authentication failed (${reason})`)
+  }
+}
 
 export function isAdtError(e: unknown): e is AdtErrorException {
   return (e as any)?.typeID === ADTEXTYPEID
@@ -161,11 +196,22 @@ export function isCsrfError(e: unknown): e is AdtCsrfException {
 export function isHttpError(e: unknown): e is AdtHttpException {
   return (e as any)?.typeID === HTTPEXTYPEID
 }
+export function isAdtSessionFailure(e: unknown): e is AdtSessionFailure {
+  return (e as any)?.typeID === SESSIONEXTYPEID
+}
 export function isAdtException(e: unknown): e is AdtException {
-  return isAdtError(e) || isCsrfError(e) || isHttpError(e)
+  return (
+    isAdtError(e) || isCsrfError(e) || isHttpError(e) || isAdtSessionFailure(e)
+  )
 }
 export const isLoginError = (adtErr: AdtException) =>
   (isHttpError(adtErr) && adtErr.status === 401) || isCsrfError(adtErr)
+
+/** Transport independent: true for 401s, CSRF/session expiry and failed renewals */
+export function isAuthenticationFailure(e: unknown): boolean {
+  if (isAdtSessionFailure(e)) return true
+  return isLoginError(fromException(e))
+}
 
 const simpleError = (response: HttpClientResponse) =>
   adtException(
@@ -174,7 +220,8 @@ const simpleError = (response: HttpClientResponse) =>
   )
 
 const isCsrfException = (r: HttpClientResponse) =>
-  (r.status === 403 && r.headers["x-csrf-token"] === "Required") ||
+  (r.status === 403 &&
+    `${r.headers["x-csrf-token"]}`.toLowerCase() === "required") ||
   // expired-session POSTs come back as 400; the statusText wording varies
   // ("Session timed out", localized variants) — treat any bare 400 whose
   // body is not an ADT exception XML as a session refresh candidate
@@ -183,8 +230,8 @@ const isCsrfException = (r: HttpClientResponse) =>
     // the HttpClientException status/code for them; only ICM sets these
     !r.headers["x-sap-icm-err-id"] &&
     !r.headers["sap-err-id"] &&
-    !r.body?.match(/exc:exception/))
-
+    !r.body?.match(/exc:exception/) &&
+    /\bsession\b/i.test(`${r.body ?? ""} ${r.statusText ?? ""}`))
 export const fromResponse = (data: string, response: HttpClientResponse) => {
   // CSRF/session-expired classification must precede the empty-body
   // short-circuit: SAP rejects expired-session POSTs with an empty-ish
@@ -211,7 +258,8 @@ export const fromResponse = (data: string, response: HttpClientResponse) => {
     root.message["#text"],
     undefined,
     getf(root.namespace, "@_id"),
-    getf(root.localizedMessage, "#text")
+    getf(root.localizedMessage, "#text"),
+    response
   )
 }
 
@@ -293,12 +341,24 @@ export function ValidateStateful(h: AdtHTTP) {
     "This operation can only be performed in stateful mode"
   )
 }
-export const validateParseResult = <T>(parseResult: t.Validation<T>): T => {
-  if (isLeft(parseResult)) {
-    const messages = reporter.report(parseResult)
-    throw adtException(messages.slice(0, 3).join("\n"))
-  }
-  return parseResult.right
+/**
+ * Checks a parsed response against a schema
+ *
+ * Returns the input itself, like io-ts did: attributes the schema doesn't know are kept
+ * @throws AdtErrorException with the first validation messages
+ */
+export const validateParseResult = <
+  S extends Schema.Top & { readonly DecodingServices: never }
+>(
+  schema: S,
+  input: unknown
+): DeepMutable<S["Type"]> => {
+  const result = Schema.decodeUnknownResult(schema)(input, { errors: "all" })
+  if (Result.isFailure(result))
+    throw adtException(
+      result.failure.message.split("\n").slice(0, 3).join("\n")
+    )
+  return input as DeepMutable<S["Type"]>
 }
 
 export const isErrorMessageType = (x: string | SAPRC | undefined) =>
