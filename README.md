@@ -8,7 +8,7 @@ Supports a good share of what Eclipse tools can do with a simple JS/TS interface
 
 Designed for general use, mostly used in [ABAP remote filesystem extension for visual studio code](https://github.com/marcellourbani/vscode_abap_remote_fs).
 
-This is a fork of [marcellourbani/abap-adt-api](https://github.com/marcellourbani/abap-adt-api), published as [`@lingc-sun/abap-adt-api`](https://www.npmjs.com/package/@lingc-sun/abap-adt-api). Version numbers track the upstream tag they are based on (`8.4.x` = upstream `8.4` + fork patches), so the dependency range always reads as "some upstream version plus focused fixes". The fork exists mainly to serve [`mcp-abap-adt`](https://github.com/lingcSun/mcp-abap-adt), an MCP server exposing ABAP ADT development workflows to LLM clients.
+This is a fork of [marcellourbani/abap-adt-api](https://github.com/marcellourbani/abap-adt-api), published as [`@lingc-sun/abap-adt-api`](https://www.npmjs.com/package/@lingc-sun/abap-adt-api). Version numbers track the upstream tag they are based on (`10.1.3` = upstream `10.1.2` + fork additions), so the dependency range always reads as "some upstream version plus the fork's changes". The fork exists mainly to serve [`mcp-abap-adt`](https://github.com/lingcSun/mcp-abap-adt), an MCP server exposing ABAP ADT development workflows to LLM clients.
 
 ## Installation
 
@@ -40,7 +40,15 @@ const nodes = await client.nodeContents("DEVC/K", "$TMP")
 
 ## Fork changes
 
-Behavioral patches on top of upstream, kept small and focused so they can be upstreamed. The session/ICM/dumps/test-crash patches were merged upstream via [PR #61](https://github.com/marcellourbani/abap-adt-api/pull/61); since `10.0.0` the fork tracks upstream's own session implementation and carries no behavioral patches.
+Behavioral patches on top of upstream, kept small and focused so they can be upstreamed. The session/ICM/dumps/test-crash patches were merged upstream via [PR #61](https://github.com/marcellourbani/abap-adt-api/pull/61); since `10.0.0` the fork tracks upstream's own session implementation and carries no behavioral patches. The one addition is `ADTClient.icfRequest`, proposed upstream as [PR #73](https://github.com/marcellourbani/abap-adt-api/pull/73):
+
+```typescript
+// request to a service of the ADT system other than ADT itself, sent with
+// the client's session (login, CSRF token, cookies, stateful context)
+const res = await client.icfRequest("/sap/bc/zadt_api/v1/probe", { method: "POST", body })
+// { status: number, body: string } — every answer resolves, only
+// authentication and session failures reject; paths on the ADT system only
+```
 
 ## Effect
 

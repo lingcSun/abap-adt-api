@@ -1,5 +1,26 @@
 # Change Log
 
+## 10.1.3 [2026-12-04]
+
+Fork release: upstream `10.1.2` plus one addition. The last published fork
+version was `8.4.4`, so upgrading crosses the upstream `9.x`/`10.0.0`
+changes below — `10.0.0` is breaking (Effect v4 instead of fp-ts/io-ts/axios,
+Node.js 20.19.5+ or 22.15+, `moduleResolution` `bundler`/`node16`/`nodenext`).
+
+### Added
+
+- `ADTClient.icfRequest(url, options)` and `icfRequest(h, url, options)`: a
+  request to a service of the ADT system other than ADT itself (a custom ICF
+  handler), sent with the client's login, CSRF token, cookies and stateful
+  context. Every answer resolves to `{ status, body }`; authentication and
+  session failures keep throwing; only paths on the ADT system are accepted.
+  Proposed upstream as [#73](https://github.com/marcellourbani/abap-adt-api/pull/73)
+
+### Fixed
+
+- the package no longer ships compiled unit tests (`build/**/*.test.*`); they
+  moved next to the sources upstream and `jest` is a devDependency
+
 ## 10.0.0 [2026-11-10]
 
 ### Changed (breaking)
@@ -30,7 +51,7 @@
 
 - Axios based client
 
-## 8.4.5 [2026-10-15]
+## 8.4.5 [2026-10-15] (not published)
 
 ### Fixed
 

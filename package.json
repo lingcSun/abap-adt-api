@@ -1,6 +1,6 @@
 {
   "name": "@lingc-sun/abap-adt-api",
-  "version": "10.1.2",
+  "version": "10.1.3",
   "description": "Interface to Abap Developer Tools webservice",
   "publishConfig": {
     "name": "@lingc-sun/abap-adt-api",

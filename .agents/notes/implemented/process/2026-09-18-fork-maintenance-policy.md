@@ -10,7 +10,7 @@ Status: implemented
 
 - **合并跟踪**：定期 merge 上游（如 262d12e "merge upstream 8.4.3"），保持历史同源；冲突面集中在 fork 改过的文件。
 - **fork 补丁少而聚焦**：每个 fork 提交只修一个行为缺陷，并把根因写全（见 850e99e、c0169bd 的提交说明），便于上游合入后对冲。
-- **版本对齐**：版本号跟随上游 tag（8.4.x），发布为 scoped 包名；下游依赖范围因此始终可读——"上游 8.4.3 + fork 补丁"。
+- **版本对齐**：版本号跟随上游 tag（上游 10.1.2 → fork 10.1.3），发布为 scoped 包名；下游依赖范围因此始终可读——"上游某版 + fork 增量"。
 - **发布身份统一**：包元数据指向 fork 仓库（262d12e 恢复 scoped 发布名）；下游 mcp-abap-adt 的 server.json 与 README 同步。
 
 ## Alternatives considered

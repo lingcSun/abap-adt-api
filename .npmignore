@@ -2,6 +2,11 @@ setenv.js
 .vscode
 src/
 build/test
+# unit tests compiled next to the sources (jest is a devDependency)
+*.test.js
+*.test.d.ts
+*.test.js.map
+*.test.d.ts.map
 test/
 *.tgz
 *.md
